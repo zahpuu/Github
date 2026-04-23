@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ImageBackground, Alert } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, ImageBackground, Alert, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -10,10 +10,21 @@ export default function Profile() {
   const { user, logout } = useAuth();
   const router = useRouter();
 
+  const doLogout = async () => {
+    await logout();
+    router.replace("/(auth)/login");
+  };
+
   const handleLogout = () => {
+    if (Platform.OS === "web") {
+      // Alert.alert doesn't render on Expo web — use native confirm
+      const ok = typeof window !== "undefined" && window.confirm("Log out of LMSDN?");
+      if (ok) doLogout();
+      return;
+    }
     Alert.alert("Log out", "Are you sure?", [
       { text: "Cancel", style: "cancel" },
-      { text: "Log out", style: "destructive", onPress: async () => { await logout(); router.replace("/(auth)/login"); } },
+      { text: "Log out", style: "destructive", onPress: doLogout },
     ]);
   };
 
