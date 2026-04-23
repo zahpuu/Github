@@ -1,0 +1,177 @@
+{
+  "theme": "dark",
+  "archetype": "2 (The Performance Pro)",
+  "colors": {
+    "background": "#09090B",
+    "surface": "#18181B",
+    "surfaceHighlight": "#27272A",
+    "primary": "#CCFF00",
+    "primaryText": "#000000",
+    "premium": "#FF0055",
+    "premiumText": "#FFFFFF",
+    "text": "#FAFAFA",
+    "textMuted": "#A1A1AA",
+    "border": "#27272A",
+    "error": "#FF3B30",
+    "success": "#34C759"
+  },
+  "typography": {
+    "fontFamily": {
+      "heading": "Archivo Black",
+      "body": "Manrope",
+      "mono": "Space Mono"
+    },
+    "scale": {
+      "h1": { "fontSize": 32, "lineHeight": 36, "letterSpacing": -1, "textTransform": "uppercase" },
+      "h2": { "fontSize": 24, "lineHeight": 28, "letterSpacing": -0.5, "textTransform": "uppercase" },
+      "h3": { "fontSize": 20, "lineHeight": 24, "letterSpacing": 0 },
+      "body": { "fontSize": 16, "lineHeight": 24, "letterSpacing": 0.2 },
+      "small": { "fontSize": 14, "lineHeight": 20, "letterSpacing": 0.5 },
+      "label": { "fontSize": 12, "lineHeight": 16, "letterSpacing": 1.5, "textTransform": "uppercase" }
+    }
+  },
+  "spacing": {
+    "xs": 4,
+    "sm": 8,
+    "md": 16,
+    "lg": 24,
+    "xl": 32,
+    "xxl": 48
+  },
+  "borderRadius": {
+    "sm": 2,
+    "md": 4,
+    "lg": 8,
+    "full": 9999
+  },
+  "layout_strategies": {
+    "screen_padding": 16,
+    "card_gap": 16,
+    "style": "Tactical Minimalism. No soft drop shadows. Use 1px solid borders to define surfaces. Dark mode first with high-contrast neon accents for kinetic triggers."
+  },
+  "components": {
+    "Button": {
+      "primary": {
+        "backgroundColor": "#CCFF00",
+        "textColor": "#000000",
+        "borderRadius": 4,
+        "paddingVertical": 16,
+        "alignItems": "center",
+        "justifyContent": "center",
+        "fontFamily": "Archivo Black",
+        "textTransform": "uppercase"
+      },
+      "premium": {
+        "backgroundColor": "#FF0055",
+        "textColor": "#FFFFFF",
+        "borderRadius": 4,
+        "paddingVertical": 16,
+        "alignItems": "center",
+        "justifyContent": "center",
+        "fontFamily": "Archivo Black",
+        "textTransform": "uppercase"
+      }
+    },
+    "Card": {
+      "backgroundColor": "#18181B",
+      "borderWidth": 1,
+      "borderColor": "#27272A",
+      "borderRadius": 4,
+      "padding": 16
+    },
+    "BottomTabs": {
+      "backgroundColor": "#09090B",
+      "activeTintColor": "#CCFF00",
+      "inactiveTintColor": "#52525B",
+      "borderTopWidth": 1,
+      "borderTopColor": "#27272A",
+      "showLabel": true,
+      "labelStyle": { "fontFamily": "Manrope", "fontSize": 10, "textTransform": "uppercase", "letterSpacing": 0.5 }
+    },
+    "ProgressRing": {
+      "trackColor": "#27272A",
+      "fillColor": "#CCFF00",
+      "strokeWidth": 12,
+      "strokeLinecap": "square"
+    },
+    "TextInput": {
+      "backgroundColor": "#09090B",
+      "borderWidth": 1,
+      "borderColor": "#27272A",
+      "color": "#FAFAFA",
+      "padding": 16,
+      "borderRadius": 4,
+      "fontFamily": "Manrope"
+    }
+  },
+  "screens": {
+    "Auth": {
+      "layout": "Full screen background image with heavy black gradient overlay (bg-black/80). Bold app title 'LMSDN' at the top. Solid lime login button.",
+      "background_image": "https://images.pexels.com/photos/30672399/pexels-photo-30672399.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940"
+    },
+    "Home": {
+      "layout": "Scrollview. Top: 'Today's Fuel' section with large Calorie Ring component (neon lime on dark gray track) and macro breakdown below it. Middle: 'Today's Workout' summary card. Bottom: Streak counter widget."
+    },
+    "Workouts": {
+      "layout": "List view of past workouts. FAB (Floating Action Button) at bottom right for 'New Workout' (Neon Lime, square). Inside workout logger: compact input fields for sets/reps/weight to allow fast data entry."
+    },
+    "Food": {
+      "layout": "Tabs for Breakfast, Lunch, Dinner, Snacks. Premium AI search bar fixed at top. List items show food name, calories, and a mini macro bar chart."
+    },
+    "Progress": {
+      "layout": "Line chart for body weight (Neon Lime line, straight edges, no bezier curves). Premium: Macro pie chart and Water intake tracker with glass icons."
+    },
+    "Profile": {
+      "layout": "User details at top with profile_texture background. Large Premium Upgrade banner card (Magenta theme). Settings list items with Ionicons."
+    },
+    "PremiumPaywall": {
+      "layout": "Full screen immersive experience. Dark textured background. Large hero image of heavy weights. Big typography: 'UNLOCK ELITE'. Feature list with magenta checkmarks. Fixed bottom sticky footer with £10 lifetime upgrade Stripe button.",
+      "background_image": "https://static.prod-images.emergentagent.com/jobs/85ebc406-b269-4b09-afa8-172e065219c2/images/eb9e16d73fa87efab3c7233f62138cf58c50401912c95fb5c707e491d863099e.png"
+    }
+  },
+  "icons": {
+    "library": "@expo/vector-icons",
+    "families_used": ["Ionicons", "Feather", "MaterialCommunityIcons"],
+    "Home": "home-outline (Ionicons)",
+    "Workouts": "barbell-outline (Ionicons)",
+    "Food": "nutrition-outline (Ionicons)",
+    "Progress": "trending-up (Feather)",
+    "Profile": "person-outline (Ionicons)"
+  },
+  "images": {
+    "auth_background": {
+      "url": "https://images.pexels.com/photos/30672399/pexels-photo-30672399.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Muscular man exercising in gym, heavy black overlay for text legibility."
+    },
+    "motivation_1": {
+      "url": "https://images.pexels.com/photos/136404/pexels-photo-136404.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Intense leg press workout at the gym. Use for workout empty states."
+    },
+    "premium_hero": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/85ebc406-b269-4b09-afa8-172e065219c2/images/eb9e16d73fa87efab3c7233f62138cf58c50401912c95fb5c707e491d863099e.png",
+      "description": "Dramatic lighting heavy dumbbells with neon green bleed for Premium Paywall hero section."
+    },
+    "profile_texture": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/85ebc406-b269-4b09-afa8-172e065219c2/images/7b6d9d9b470600f5b3188be89dea3e274f38bfc008d3365cd42c34333bd66594.png",
+      "description": "Dark moody athletic texture, macro shot of perforated gym equipment metal for profile header."
+    }
+  },
+  "micro_animations": {
+    "button_press": "Scale down to 0.95 and reduce opacity slightly (Reanimated/Pressable).",
+    "screen_transition": "Slide in from right, no complex fades. Keep it fast.",
+    "progress_ring": "Animate stroke-dashoffset on mount to fill the calorie ring smoothly over 1s.",
+    "premium_badge": "Subtle pulsing opacity (0.8 to 1) for the magenta premium badge to draw attention."
+  },
+  "testing_attributes": {
+    "rule": "All interactive elements must have a data-testid attribute in kebab-case, role-based.",
+    "examples": ["login-submit-button", "home-tab", "add-workout-fab", "premium-upgrade-button"]
+  },
+  "instructions_to_main_agent": [
+    "Use React Native Expo and Expo Router for navigation.",
+    "Translate CSS/Tailwind styling concepts exactly into React Native StyleSheet or NativeWind. Do not use DOM elements like div or span.",
+    "Use @expo/vector-icons for all iconography.",
+    "For the UI, strictly follow the dark mode performance archetype: No soft drop shadows. Use 1px solid borders (Tactical Minimalism).",
+    "Do NOT use Inter or Roboto for headings. Use Archivo Black or similar heavy condensed font. Use Manrope for body text.",
+    "Ensure the Stripe payment button is highly visible on the premium screen using the Magenta accent color."
+  ]
+}
