@@ -69,8 +69,8 @@ export default function Home() {
             </View>
           </View>
           <View style={styles.macroRow}>
-            <Macro label="PROTEIN" value={totals.protein_g} target={PROTEIN_TARGET} color={COLORS.primary} />
-            <Macro label="CARBS" value={totals.carbs_g} target={CARBS_TARGET} color="#00E5FF" />
+            <Macro label="PROTEIN" value={totals.protein_g} target={PROTEIN_TARGET} color={COLORS.tracker} />
+            <Macro label="CARBS" value={totals.carbs_g} target={CARBS_TARGET} color={COLORS.primary} />
             <Macro label="FAT" value={totals.fat_g} target={FAT_TARGET} color={COLORS.premium} />
           </View>
         </View>
@@ -120,8 +120,8 @@ const styles = StyleSheet.create({
   bigNum: { color: COLORS.text, fontSize: 40, fontWeight: "900", letterSpacing: -1 },
   smallLabel: { color: COLORS.textMuted, fontSize: 10, letterSpacing: 2, marginTop: 2 },
   calorieRow: { marginVertical: SPACING.sm },
-  ringOuter: { height: 8, backgroundColor: COLORS.surfaceHighlight, overflow: "hidden" },
-  ringFill: { height: 8, backgroundColor: COLORS.primary },
+  ringOuter: { height: 10, backgroundColor: COLORS.surfaceHighlight, overflow: "hidden" },
+  ringFill: { height: 10, backgroundColor: COLORS.tracker },
   calStats: { flexDirection: "row", justifyContent: "space-between", marginTop: SPACING.sm },
   macroRow: { flexDirection: "row", gap: SPACING.sm, marginTop: SPACING.md },
   macroLabel: { fontSize: 9, letterSpacing: 2, fontWeight: "900" },

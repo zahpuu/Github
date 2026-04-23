@@ -78,13 +78,13 @@ export default function Progress() {
           {user?.is_premium ? (
             <>
               <View style={styles.macroBar}>
-                <View style={{ backgroundColor: COLORS.primary, width: `${pP}%`, height: 14 }} />
-                <View style={{ backgroundColor: "#00E5FF", width: `${pC}%`, height: 14 }} />
+                <View style={{ backgroundColor: COLORS.tracker, width: `${pP}%`, height: 14 }} />
+                <View style={{ backgroundColor: COLORS.primary, width: `${pC}%`, height: 14 }} />
                 <View style={{ backgroundColor: COLORS.premium, width: `${pF}%`, height: 14 }} />
               </View>
               <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: SPACING.sm }}>
-                <Text style={[styles.legend, { color: COLORS.primary }]}>● PROTEIN {Math.round(pP)}%</Text>
-                <Text style={[styles.legend, { color: "#00E5FF" }]}>● CARBS {Math.round(pC)}%</Text>
+                <Text style={[styles.legend, { color: COLORS.tracker }]}>● PROTEIN {Math.round(pP)}%</Text>
+                <Text style={[styles.legend, { color: COLORS.primary }]}>● CARBS {Math.round(pC)}%</Text>
                 <Text style={[styles.legend, { color: COLORS.premium }]}>● FAT {Math.round(pF)}%</Text>
               </View>
             </>
@@ -106,7 +106,7 @@ export default function Progress() {
               <View style={styles.glassRow}>
                 {[1,2,3,4,5,6,7,8].map((g) => (
                   <TouchableOpacity key={g} testID={`water-glass-${g}`} style={styles.glass} onPress={() => setWater(g)}>
-                    <Feather name="droplet" size={22} color={g <= glasses ? "#00E5FF" : COLORS.textDim} />
+                    <Feather name="droplet" size={22} color={g <= glasses ? COLORS.tracker : COLORS.textDim} />
                   </TouchableOpacity>
                 ))}
               </View>
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   cardLabel: { color: COLORS.textMuted, fontSize: 10, letterSpacing: 3, marginBottom: SPACING.sm },
   chart: { height: 110, justifyContent: "flex-end" },
   chartRow: { flexDirection: "row", alignItems: "flex-end", gap: 4, height: 100 },
-  bar: { flex: 1, backgroundColor: COLORS.primary, minHeight: 4 },
+  bar: { flex: 1, backgroundColor: COLORS.tracker, minHeight: 4 },
   empty: { color: COLORS.textMuted, textAlign: "center", paddingVertical: 20 },
   weightInputRow: { flexDirection: "row", gap: SPACING.sm, marginTop: SPACING.md },
   input: { flex: 1, backgroundColor: COLORS.background, borderWidth: 1, borderColor: COLORS.border, padding: 12, color: COLORS.text },
