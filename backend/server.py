@@ -494,9 +494,20 @@ async def payment_status(session_id: str, request: Request, user: dict = Depends
 
     host_url = str(request.base_url).rstrip("/")
     stripe_checkout = StripeCheckout(api_key=STRIPE_API_KEY, webhook_url=f"{host_url}/api/webhook/stripe")
-    status = await stripe_checkout.get_checkout_status(session_id)
+    try:
+        status = await stripe_checkout.get_checkout_status(session_id)
+        status_str = status.status
+        payment_status_str = status.payment_status
+        amount_total = status.amount_total
+        currency = status.currency
+    except Exception as e:
+        logger.warning(f"get_checkout_status failed for {session_id}: {e}. Falling back to DB state.")
+        status_str = "open" if tx["payment_status"] == "pending" else tx["payment_status"]
+        payment_status_str = tx["payment_status"]
+        amount_total = int(tx.get("amount", 0) * 100)
+        currency = tx.get("currency", PREMIUM_CURRENCY)
 
-    if tx["payment_status"] != "paid" and status.payment_status == "paid":
+    if tx["payment_status"] != "paid" and payment_status_str == "paid":
         await db.payment_transactions.update_one(
             {"session_id": session_id},
             {"$set": {"payment_status": "paid", "updated_at": datetime.now(timezone.utc)}},
@@ -507,10 +518,10 @@ async def payment_status(session_id: str, request: Request, user: dict = Depends
         )
 
     return {
-        "status": status.status,
-        "payment_status": status.payment_status,
-        "amount_total": status.amount_total,
-        "currency": status.currency,
+        "status": status_str,
+        "payment_status": payment_status_str,
+        "amount_total": amount_total,
+        "currency": currency,
     }
 
 
@@ -519,7 +530,11 @@ async def stripe_webhook(request: Request, stripe_signature: Optional[str] = Hea
     body = await request.body()
     host_url = str(request.base_url).rstrip("/")
     stripe_checkout = StripeCheckout(api_key=STRIPE_API_KEY, webhook_url=f"{host_url}/api/webhook/stripe")
-    resp = await stripe_checkout.handle_webhook(body, stripe_signature)
+    try:
+        resp = await stripe_checkout.handle_webhook(body, stripe_signature)
+    except Exception as e:
+        logger.warning(f"Webhook parse failed: {e}")
+        raise HTTPException(status_code=400, detail="Invalid webhook payload")
 
     if resp.payment_status == "paid" and resp.session_id:
         tx = await db.payment_transactions.find_one({"session_id": resp.session_id})
