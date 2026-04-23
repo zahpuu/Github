@@ -20,7 +20,8 @@ export default function Login() {
     setLoading(true);
     try {
       await login(email.trim(), password);
-      router.replace("/(tabs)");
+      // index.tsx redirects based on profile_complete
+      router.replace("/");
     } catch (e: any) {
       Alert.alert("Login failed", e.message);
     } finally { setLoading(false); }

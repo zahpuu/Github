@@ -74,6 +74,61 @@ def serialize_user(u: dict) -> dict:
         "name": u.get("name", ""),
         "is_premium": bool(u.get("is_premium", False)),
         "created_at": u.get("created_at").isoformat() if u.get("created_at") else None,
+        "profile_complete": bool(u.get("profile_complete", False)),
+        "profile": u.get("profile"),
+        "targets": u.get("targets"),
+    }
+
+
+ACTIVITY_MULT = {
+    "sedentary": 1.2,
+    "light": 1.375,
+    "moderate": 1.55,
+    "active": 1.725,
+    "very_active": 1.9,
+}
+
+
+def compute_targets(profile: dict) -> dict:
+    sex = profile.get("sex", "male")
+    age = int(profile.get("age", 25))
+    height_cm = float(profile.get("height_cm", 175))
+    current_kg = float(profile.get("current_weight_kg", 75))
+    goal_kg = float(profile.get("goal_weight_kg", current_kg))
+    goal_type = profile.get("goal_type", "maintain")
+    weeks = max(1, int(profile.get("timeline_weeks", 12)))
+    activity = profile.get("activity_level", "moderate")
+
+    base = 10 * current_kg + 6.25 * height_cm - 5 * age
+    bmr = base + 5 if sex == "male" else base - 161
+    tdee = bmr * ACTIVITY_MULT.get(activity, 1.55)
+
+    if goal_type == "maintain" or goal_kg == current_kg:
+        daily_adjust = 0.0
+    else:
+        diff_kg = current_kg - goal_kg
+        daily_adjust = -(diff_kg * 7700) / (weeks * 7)
+        if daily_adjust < -1000: daily_adjust = -1000
+        if daily_adjust > 600: daily_adjust = 600
+        if goal_type == "cut" and daily_adjust > 0: daily_adjust = -300
+        if goal_type == "bulk" and daily_adjust < 0: daily_adjust = 300
+
+    calorie_target = max(1200, round(tdee + daily_adjust))
+    protein_per_kg = 2.0 if goal_type != "maintain" else 1.6
+    protein_g = round(current_kg * protein_per_kg)
+    fat_g = round((calorie_target * 0.25) / 9)
+    carb_kcal = calorie_target - (protein_g * 4) - (fat_g * 9)
+    carbs_g = max(50, round(carb_kcal / 4))
+
+    return {
+        "bmr": round(bmr),
+        "tdee": round(tdee),
+        "calorie_target": calorie_target,
+        "protein_g": protein_g,
+        "carbs_g": carbs_g,
+        "fat_g": fat_g,
+        "daily_adjust": round(daily_adjust),
+        "weekly_change_kg": round((daily_adjust * 7) / 7700, 2),
     }
 
 
@@ -158,6 +213,17 @@ class AIFoodRequest(BaseModel):
     query: str
 
 
+class ProfileBody(BaseModel):
+    sex: str  # male | female
+    age: int = Field(ge=13, le=100)
+    height_cm: float = Field(ge=100, le=230)
+    current_weight_kg: float = Field(ge=30, le=300)
+    goal_type: str  # cut | bulk | maintain
+    goal_weight_kg: float = Field(ge=30, le=300)
+    timeline_weeks: int = Field(ge=1, le=104)
+    activity_level: str  # sedentary | light | moderate | active | very_active
+
+
 class CheckoutRequest(BaseModel):
     origin_url: str
 
@@ -195,6 +261,48 @@ async def login(body: LoginRequest):
 @api.get("/auth/me")
 async def me(user: dict = Depends(get_current_user)):
     return serialize_user(user)
+
+
+# ---------- Profile / Onboarding ----------
+@api.post("/profile/onboarding")
+async def save_profile(body: ProfileBody, user: dict = Depends(get_current_user)):
+    profile = body.dict()
+    targets = compute_targets(profile)
+    await db.users.update_one(
+        {"_id": ObjectId(user["_id"])},
+        {"$set": {
+            "profile": profile,
+            "targets": targets,
+            "profile_complete": True,
+            "profile_updated_at": datetime.now(timezone.utc),
+        }},
+    )
+    # Also add current weight to weights collection for chart tracking
+    await db.weights.update_one(
+        {"user_id": str(user["_id"]), "date": _today_str()},
+        {"$set": {
+            "user_id": str(user["_id"]),
+            "date": _today_str(),
+            "weight_kg": profile["current_weight_kg"],
+        }},
+        upsert=True,
+    )
+    updated = await db.users.find_one({"_id": ObjectId(user["_id"])})
+    return {"user": serialize_user(updated)}
+
+
+@api.get("/profile")
+async def get_profile(user: dict = Depends(get_current_user)):
+    return {
+        "profile": user.get("profile"),
+        "targets": user.get("targets"),
+        "profile_complete": bool(user.get("profile_complete", False)),
+    }
+
+
+@api.post("/profile/preview")
+async def preview_targets(body: ProfileBody, user: dict = Depends(get_current_user)):
+    return {"targets": compute_targets(body.dict())}
 
 
 # ---------- Workouts ----------

@@ -7,17 +7,17 @@ import { api } from "../../src/api";
 import { useAuth } from "../../src/AuthContext";
 import { COLORS, SPACING } from "../../src/theme";
 
-const CAL_TARGET = 2400;
-const PROTEIN_TARGET = 160;
-const CARBS_TARGET = 280;
-const FAT_TARGET = 80;
-
 export default function Home() {
   const { user } = useAuth();
   const router = useRouter();
   const [totals, setTotals] = useState({ calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 });
   const [workoutCount, setWorkoutCount] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+
+  const CAL_TARGET = user?.targets?.calorie_target || 2400;
+  const PROTEIN_TARGET = user?.targets?.protein_g || 160;
+  const CARBS_TARGET = user?.targets?.carbs_g || 280;
+  const FAT_TARGET = user?.targets?.fat_g || 80;
 
   const load = useCallback(async () => {
     try {

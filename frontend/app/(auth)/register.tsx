@@ -24,7 +24,7 @@ export default function Register() {
     setLoading(true);
     try {
       await register(email.trim(), password, name.trim());
-      router.replace("/(tabs)");
+      router.replace("/onboarding");
     } catch (e: any) {
       Alert.alert("Sign up failed", e.message);
     } finally { setLoading(false); }

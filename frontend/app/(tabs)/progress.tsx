@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert } from "react-native";
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert, Platform, KeyboardAvoidingView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons, Feather } from "@expo/vector-icons";
@@ -47,7 +47,9 @@ export default function Progress() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={{ padding: SPACING.md, paddingBottom: SPACING.xl }}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ padding: SPACING.md, paddingBottom: SPACING.xl }}
+        keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>PROGRESS</Text>
 
         <View style={styles.card}>
@@ -62,7 +64,10 @@ export default function Progress() {
               </View>}
           </View>
           <View style={styles.weightInputRow}>
-            <TextInput testID="weight-input" value={newW} onChangeText={setNewW} keyboardType="decimal-pad"
+            <TextInput testID="weight-input" value={newW} onChangeText={setNewW}
+              keyboardType={Platform.OS === "ios" ? "decimal-pad" : "numeric"}
+              inputMode="decimal"
+              returnKeyType="done"
               style={styles.input} placeholder="e.g. 75.5" placeholderTextColor={COLORS.textDim} />
             <TouchableOpacity testID="log-weight-btn" style={styles.smallBtn} onPress={addWeight}>
               <Text style={styles.smallBtnText}>LOG</Text>
@@ -124,6 +129,7 @@ export default function Progress() {
           <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
         </TouchableOpacity>
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

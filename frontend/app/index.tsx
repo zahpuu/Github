@@ -10,8 +10,9 @@ export default function Index() {
 
   useEffect(() => {
     if (loading) return;
-    if (user) router.replace("/(tabs)");
-    else router.replace("/(auth)/login");
+    if (!user) router.replace("/(auth)/login");
+    else if (!user.profile_complete) router.replace("/onboarding");
+    else router.replace("/(tabs)");
   }, [user, loading, router]);
 
   return (
