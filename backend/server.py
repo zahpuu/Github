@@ -186,6 +186,7 @@ class ExerciseEntry(BaseModel):
 class WorkoutCreate(BaseModel):
     title: str
     notes: Optional[str] = ""
+    rpe: Optional[int] = None
     exercises: List[ExerciseEntry]
 
 
@@ -213,6 +214,14 @@ class AIFoodRequest(BaseModel):
     query: str
 
 
+class MealPlanRequest(BaseModel):
+    meal: str = "dinner"
+
+
+class CheckoutRequest(BaseModel):
+    origin_url: str
+
+
 class ProfileBody(BaseModel):
     sex: str  # male | female
     age: int = Field(ge=13, le=100)
@@ -222,10 +231,6 @@ class ProfileBody(BaseModel):
     goal_weight_kg: float = Field(ge=30, le=300)
     timeline_weeks: int = Field(ge=1, le=104)
     activity_level: str  # sedentary | light | moderate | active | very_active
-
-
-class CheckoutRequest(BaseModel):
-    origin_url: str
 
 
 # ---------- Auth Routes ----------
@@ -308,17 +313,148 @@ async def preview_targets(body: ProfileBody, user: dict = Depends(get_current_us
 # ---------- Workouts ----------
 @api.post("/workouts")
 async def add_workout(body: WorkoutCreate, user: dict = Depends(get_current_user)):
+    uid = str(user["_id"])
+    # detect PRs against prior best estimated 1RM per exercise name
+    new_prs = []
+    for ex in body.exercises:
+        best_this_session = 0.0
+        for s in ex.sets:
+            if s.reps > 0 and s.weight > 0:
+                est = s.weight * (1 + s.reps / 30.0)  # Epley 1RM
+                if est > best_this_session:
+                    best_this_session = est
+        if best_this_session <= 0:
+            continue
+        # find previous best for this exercise name
+        prev_best = 0.0
+        cursor = db.workouts.find({"user_id": uid, "exercises.name": ex.name})
+        async for w in cursor:
+            for pex in w.get("exercises", []):
+                if pex.get("name") != ex.name:
+                    continue
+                for ps in pex.get("sets", []):
+                    pr = ps.get("reps", 0); pw = ps.get("weight", 0)
+                    if pr > 0 and pw > 0:
+                        pest = pw * (1 + pr / 30.0)
+                        if pest > prev_best:
+                            prev_best = pest
+        if best_this_session > prev_best and prev_best > 0:
+            new_prs.append({
+                "exercise": ex.name,
+                "new_1rm_kg": round(best_this_session, 1),
+                "prev_1rm_kg": round(prev_best, 1),
+                "gain_kg": round(best_this_session - prev_best, 1),
+            })
+
     doc = {
-        "user_id": str(user["_id"]),
+        "user_id": uid,
         "title": body.title,
         "notes": body.notes,
+        "rpe": body.rpe,
         "exercises": [e.dict() for e in body.exercises],
         "created_at": datetime.now(timezone.utc),
     }
     res = await db.workouts.insert_one(doc)
     doc["_id"] = str(res.inserted_id)
+    doc["id"] = doc["_id"]
+    del doc["_id"]
     doc["created_at"] = doc["created_at"].isoformat()
+    doc["new_prs"] = new_prs
     return doc
+
+
+@api.get("/exercises/progression")
+async def exercise_progression(user: dict = Depends(get_current_user)):
+    """Return per-exercise 1RM, last session, and suggested next weight."""
+    uid = str(user["_id"])
+    cursor = db.workouts.find({"user_id": uid}).sort("created_at", -1).limit(200)
+    agg: Dict[str, Any] = {}
+    async for w in cursor:
+        created = w.get("created_at")
+        for ex in w.get("exercises", []):
+            name = ex.get("name", "").strip()
+            if not name:
+                continue
+            entry = agg.setdefault(name, {"name": name, "best_1rm": 0.0, "best_date": None,
+                                          "last_session": None, "history": []})
+            session_best_w = 0.0
+            session_best_r = 0
+            session_best_1rm = 0.0
+            for s in ex.get("sets", []):
+                r = int(s.get("reps", 0)); wkg = float(s.get("weight", 0))
+                if r > 0 and wkg > 0:
+                    est = wkg * (1 + r / 30.0)
+                    if est > entry["best_1rm"]:
+                        entry["best_1rm"] = est
+                        entry["best_date"] = created.isoformat() if created else None
+                    if est > session_best_1rm:
+                        session_best_1rm = est
+                        session_best_w = wkg
+                        session_best_r = r
+            if entry["last_session"] is None and session_best_1rm > 0:
+                entry["last_session"] = {
+                    "weight_kg": session_best_w, "reps": session_best_r,
+                    "date": created.isoformat() if created else None,
+                }
+            if session_best_1rm > 0:
+                entry["history"].append({
+                    "date": created.isoformat() if created else None,
+                    "est_1rm_kg": round(session_best_1rm, 1),
+                })
+
+    items = []
+    for name, e in agg.items():
+        suggested = None
+        ls = e["last_session"]
+        if ls:
+            # if hit 8+ reps at that weight, suggest +2.5kg same reps
+            if ls["reps"] >= 8:
+                suggested = {"weight_kg": round(ls["weight_kg"] + 2.5, 2), "reps": ls["reps"], "reason": "Progressive overload: hit 8+ reps"}
+            elif ls["reps"] <= 4:
+                suggested = {"weight_kg": ls["weight_kg"], "reps": ls["reps"] + 1, "reason": "Push for an extra rep at same weight"}
+            else:
+                suggested = {"weight_kg": round(ls["weight_kg"] + 1.25, 2), "reps": ls["reps"], "reason": "Small jump: add 1.25kg"}
+        items.append({
+            "name": name,
+            "best_1rm_kg": round(e["best_1rm"], 1),
+            "best_date": e["best_date"],
+            "last_session": ls,
+            "suggested_next": suggested,
+            "history": e["history"][-10:],  # last 10 sessions
+        })
+    items.sort(key=lambda x: x["best_1rm_kg"], reverse=True)
+    return {"items": items}
+
+
+@api.get("/exercises/suggest")
+async def exercise_suggest(name: str, user: dict = Depends(get_current_user)):
+    """Quick lookup for a single exercise suggestion while user is logging."""
+    if not name.strip():
+        return {"match": None}
+    uid = str(user["_id"])
+    cursor = db.workouts.find({"user_id": uid, "exercises.name": {"$regex": f"^{name.strip()}$", "$options": "i"}}).sort("created_at", -1).limit(20)
+    best_1rm = 0.0
+    last_session = None
+    async for w in cursor:
+        for ex in w.get("exercises", []):
+            if ex.get("name", "").lower() != name.strip().lower():
+                continue
+            for s in ex.get("sets", []):
+                r = int(s.get("reps", 0)); wkg = float(s.get("weight", 0))
+                if r > 0 and wkg > 0:
+                    est = wkg * (1 + r / 30.0)
+                    if est > best_1rm: best_1rm = est
+                    if last_session is None:
+                        last_session = {"weight_kg": wkg, "reps": r, "date": w["created_at"].isoformat()}
+    if not last_session:
+        return {"match": None}
+    if last_session["reps"] >= 8:
+        suggested = {"weight_kg": round(last_session["weight_kg"] + 2.5, 2), "reps": last_session["reps"]}
+    elif last_session["reps"] <= 4:
+        suggested = {"weight_kg": last_session["weight_kg"], "reps": last_session["reps"] + 1}
+    else:
+        suggested = {"weight_kg": round(last_session["weight_kg"] + 1.25, 2), "reps": last_session["reps"]}
+    return {"match": {"name": name, "best_1rm_kg": round(best_1rm, 1), "last_session": last_session, "suggested_next": suggested}}
 
 
 @api.get("/workouts")
@@ -431,6 +567,176 @@ async def ai_food_search(body: AIFoodRequest, user: dict = Depends(require_premi
     except Exception as e:
         logger.exception("AI food search failed")
         raise HTTPException(status_code=500, detail=f"AI error: {e}")
+
+
+@api.post("/food/plan-meal")
+async def plan_meal(body: MealPlanRequest, user: dict = Depends(require_premium)):
+    """Generate 3 meal options that hit the user's remaining macros for today."""
+    targets = user.get("targets") or {}
+    cal_target = int(targets.get("calorie_target") or 2200)
+    p_target = int(targets.get("protein_g") or 150)
+    c_target = int(targets.get("carbs_g") or 250)
+    f_target = int(targets.get("fat_g") or 70)
+
+    today = _today_str()
+    cursor = db.food_entries.find({"user_id": str(user["_id"]), "date": today})
+    consumed_c = consumed_p = consumed_cb = consumed_f = 0.0
+    async for it in cursor:
+        consumed_c += it.get("calories", 0)
+        consumed_p += it.get("protein_g", 0)
+        consumed_cb += it.get("carbs_g", 0)
+        consumed_f += it.get("fat_g", 0)
+
+    remaining = {
+        "calories": max(100, int(cal_target - consumed_c)),
+        "protein_g": max(5, int(p_target - consumed_p)),
+        "carbs_g": max(5, int(c_target - consumed_cb)),
+        "fat_g": max(3, int(f_target - consumed_f)),
+    }
+
+    meal_kind = body.meal.lower() if body.meal else "dinner"
+    system = (
+        "You are a sports nutritionist. Given remaining macro targets, propose 3 realistic "
+        f"{meal_kind} options with specific ingredients and gram amounts that land within 10% "
+        "of the calorie target and close to the macro split. Respond ONLY with a JSON array "
+        "of 3 objects, each: {\"name\": string, \"description\": string, "
+        "\"ingredients\": [{\"item\": string, \"grams\": number}], "
+        "\"calories\": number, \"protein_g\": number, \"carbs_g\": number, \"fat_g\": number}. "
+        "No markdown, no code fences, no extra text."
+    )
+    chat = LlmChat(
+        api_key=EMERGENT_LLM_KEY,
+        session_id=f"meal-plan-{user['_id']}-{uuid.uuid4().hex[:8]}",
+        system_message=system,
+    ).with_model("gemini", "gemini-2.5-flash")
+    msg = UserMessage(text=(
+        f"Remaining for {meal_kind}: {remaining['calories']} kcal, "
+        f"{remaining['protein_g']}g protein, {remaining['carbs_g']}g carbs, "
+        f"{remaining['fat_g']}g fat. Suggest 3 {meal_kind} options."
+    ))
+    try:
+        resp = await chat.send_message(msg)
+        text = resp if isinstance(resp, str) else str(resp)
+        text = text.strip()
+        if text.startswith("```"):
+            text = text.strip("`")
+            if text.lower().startswith("json"): text = text[4:]
+            text = text.strip()
+        options = json.loads(text)
+        if not isinstance(options, list):
+            raise ValueError("Expected JSON array")
+        return {"meal": meal_kind, "remaining": remaining, "options": options[:3]}
+    except Exception as e:
+        logger.exception("Meal plan failed")
+        raise HTTPException(status_code=500, detail=f"AI error: {e}")
+
+
+@api.get("/coach/nudges")
+async def coach_nudges(user: dict = Depends(get_current_user)):
+    """Intelligent refeed/deload/streak nudges based on recent food + workout logs."""
+    uid = str(user["_id"])
+    targets = user.get("targets") or {}
+    cal_target = int(targets.get("calorie_target") or 0)
+    goal_type = (user.get("profile") or {}).get("goal_type", "maintain")
+
+    nudges: List[Dict[str, Any]] = []
+    today = datetime.now(timezone.utc).date()
+
+    # Refeed nudge: 14+ consecutive days in deficit >= 200 kcal (only for cut)
+    if cal_target > 0 and goal_type == "cut":
+        deficit_streak = 0
+        for i in range(0, 21):
+            d = (today - timedelta(days=i)).strftime("%Y-%m-%d")
+            cursor = db.food_entries.find({"user_id": uid, "date": d})
+            total = 0.0
+            count = 0
+            async for it in cursor:
+                total += it.get("calories", 0); count += 1
+            if count == 0:
+                break
+            if total <= cal_target - 150:
+                deficit_streak += 1
+            else:
+                break
+        if deficit_streak >= 14:
+            nudges.append({
+                "type": "refeed",
+                "title": "REFEED DAY RECOMMENDED",
+                "body": f"{deficit_streak} days in a deficit. Eat at maintenance (~{int(targets.get('tdee', cal_target+500))} kcal) today or tomorrow to protect your metabolism.",
+                "severity": "medium",
+            })
+
+    # Deload nudge: avg RPE of last 4 workouts >= 8
+    cursor = db.workouts.find({"user_id": uid, "rpe": {"$ne": None}}).sort("created_at", -1).limit(4)
+    rpes = []
+    async for w in cursor:
+        rpe = w.get("rpe")
+        if isinstance(rpe, (int, float)) and rpe > 0:
+            rpes.append(float(rpe))
+    if len(rpes) >= 4 and sum(rpes) / len(rpes) >= 8:
+        nudges.append({
+            "type": "deload",
+            "title": "DELOAD WEEK SUGGESTED",
+            "body": f"Your last 4 sessions averaged RPE {round(sum(rpes)/len(rpes),1)}/10. Drop weights ~20% next session and sleep an extra hour.",
+            "severity": "high",
+        })
+
+    # Streak nudge: consecutive workout days
+    streak = 0
+    for i in range(0, 60):
+        d_start = datetime.combine(today - timedelta(days=i), datetime.min.time(), tzinfo=timezone.utc)
+        d_end = d_start + timedelta(days=1)
+        has = await db.workouts.find_one({"user_id": uid, "created_at": {"$gte": d_start, "$lt": d_end}})
+        if has:
+            streak += 1
+        else:
+            if i == 0:
+                continue  # today still possible
+            break
+    if streak >= 3:
+        nudges.append({
+            "type": "streak",
+            "title": f"{streak}-DAY STREAK",
+            "body": "You're on fire. Keep it alive — log today's session.",
+            "severity": "low",
+        })
+
+    # PR recap: any PR in the last 7 days?
+    since = datetime.now(timezone.utc) - timedelta(days=7)
+    recent_prs = 0
+    cursor = db.workouts.find({"user_id": uid, "created_at": {"$gte": since}})
+    async for w in cursor:
+        for ex in w.get("exercises", []):
+            best = 0.0
+            for s in ex.get("sets", []):
+                r = int(s.get("reps", 0)); wkg = float(s.get("weight", 0))
+                if r > 0 and wkg > 0:
+                    est = wkg * (1 + r / 30.0)
+                    if est > best: best = est
+            if best > 0:
+                # check against historical best before `created_at`
+                hist_cursor = db.workouts.find({"user_id": uid, "exercises.name": ex.get("name"), "created_at": {"$lt": w["created_at"]}})
+                prev = 0.0
+                async for hw in hist_cursor:
+                    for hex in hw.get("exercises", []):
+                        if hex.get("name") != ex.get("name"): continue
+                        for hs in hex.get("sets", []):
+                            r = int(hs.get("reps", 0)); wkg = float(hs.get("weight", 0))
+                            if r > 0 and wkg > 0:
+                                est = wkg * (1 + r / 30.0)
+                                if est > prev: prev = est
+                if prev > 0 and best > prev:
+                    recent_prs += 1
+                    break
+    if recent_prs > 0:
+        nudges.append({
+            "type": "pr",
+            "title": f"{recent_prs} PR{'S' if recent_prs > 1 else ''} THIS WEEK",
+            "body": "Strength trending up. Fuel well and keep progressive overload going.",
+            "severity": "low",
+        })
+
+    return {"items": nudges}
 
 
 # ---------- Body Weight ----------

@@ -13,6 +13,7 @@ export default function Home() {
   const [totals, setTotals] = useState({ calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 });
   const [workoutCount, setWorkoutCount] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [nudges, setNudges] = useState<any[]>([]);
 
   const CAL_TARGET = user?.targets?.calorie_target || 2400;
   const PROTEIN_TARGET = user?.targets?.protein_g || 160;
@@ -21,9 +22,10 @@ export default function Home() {
 
   const load = useCallback(async () => {
     try {
-      const [f, w] = await Promise.all([api.get("/food"), api.get("/workouts")]);
+      const [f, w, n] = await Promise.all([api.get("/food"), api.get("/workouts"), api.get("/coach/nudges")]);
       setTotals(f.data.totals);
       setWorkoutCount(w.data.total);
+      setNudges(n.data.items || []);
     } catch { /* ignore */ }
   }, []);
 
@@ -50,6 +52,24 @@ export default function Home() {
             </View>
           )}
         </View>
+
+        {nudges.map((n, i) => (
+          <View key={i} testID={`coach-nudge-${n.type}`}
+            style={[styles.nudgeCard,
+              n.severity === "high" && { borderColor: COLORS.tracker },
+              n.severity === "medium" && { borderColor: COLORS.primary }]}>
+            <View style={styles.nudgeIcon}>
+              <Ionicons
+                name={n.type === "refeed" ? "restaurant" : n.type === "deload" ? "barbell" : n.type === "streak" ? "flame" : "trophy"}
+                size={18}
+                color={n.severity === "high" ? COLORS.tracker : COLORS.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.nudgeTitle}>{n.title}</Text>
+              <Text style={styles.nudgeBody}>{n.body}</Text>
+            </View>
+          </View>
+        ))}
 
         <View style={styles.card}>
           <Text style={styles.cardLabel}>TODAY&apos;S FUEL</Text>
@@ -132,4 +152,8 @@ const styles = StyleSheet.create({
   premiumCard: { backgroundColor: COLORS.premium, padding: SPACING.md, flexDirection: "row", alignItems: "center" },
   premiumTitle: { color: COLORS.premiumText, fontWeight: "900", letterSpacing: 2, fontSize: 14 },
   premiumSub: { color: COLORS.premiumText, fontSize: 12, marginTop: 2, opacity: 0.9 },
+  nudgeCard: { flexDirection: "row", alignItems: "flex-start", gap: SPACING.sm, backgroundColor: COLORS.surface, borderLeftWidth: 3, borderColor: COLORS.border, padding: SPACING.md, marginBottom: SPACING.sm },
+  nudgeIcon: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
+  nudgeTitle: { color: COLORS.text, fontWeight: "900", letterSpacing: 1.5, fontSize: 12 },
+  nudgeBody: { color: COLORS.textMuted, fontSize: 12, marginTop: 4, lineHeight: 17 },
 });

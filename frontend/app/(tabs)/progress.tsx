@@ -14,11 +14,13 @@ export default function Progress() {
   const [newW, setNewW] = useState("");
   const [glasses, setGlasses] = useState(0);
   const [totals, setTotals] = useState({ calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 });
+  const [strength, setStrength] = useState<any[]>([]);
 
   const load = useCallback(async () => {
     try {
       const w = await api.get("/weight"); setWeights(w.data.items);
       const f = await api.get("/food"); setTotals(f.data.totals);
+      const p = await api.get("/exercises/progression"); setStrength(p.data.items || []);
       if (user?.is_premium) { const wa = await api.get("/water"); setGlasses(wa.data.glasses || 0); }
     } catch { /* ignore */ }
   }, [user?.is_premium]);
@@ -128,6 +130,32 @@ export default function Progress() {
           <Text style={styles.plansBtnText}>{user?.is_premium ? "VIEW WORKOUT PLANS" : "UNLOCK PRE-BUILT PLANS"}</Text>
           <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
         </TouchableOpacity>
+
+        {strength.length > 0 && (
+          <View style={styles.card}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.cardLabel}>STRENGTH — TOP LIFTS</Text>
+              <Ionicons name="trophy" size={14} color={COLORS.tracker} />
+            </View>
+            {strength.slice(0, 5).map((s: any, i: number) => (
+              <View key={i} style={styles.strengthRow} testID={`strength-${i}`}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.strengthName}>{s.name}</Text>
+                  {s.last_session && (
+                    <Text style={styles.strengthLast}>
+                      Last: {s.last_session.weight_kg}kg × {s.last_session.reps}
+                      {s.suggested_next && <Text style={{ color: COLORS.tracker }}>  →  Try {s.suggested_next.weight_kg}×{s.suggested_next.reps}</Text>}
+                    </Text>
+                  )}
+                </View>
+                <View style={styles.oneRm}>
+                  <Text style={styles.oneRmVal}>{s.best_1rm_kg}</Text>
+                  <Text style={styles.oneRmLbl}>KG 1RM</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
       </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -157,4 +185,10 @@ const styles = StyleSheet.create({
   glass: { padding: 8, borderWidth: 1, borderColor: COLORS.border },
   plansBtn: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1, borderColor: COLORS.primary, padding: SPACING.md, gap: SPACING.sm },
   plansBtnText: { color: COLORS.primary, fontWeight: "900", letterSpacing: 2, flex: 1, textAlign: "center" },
+  strengthRow: { flexDirection: "row", alignItems: "center", paddingVertical: SPACING.sm, borderTopWidth: 1, borderTopColor: COLORS.border, marginTop: SPACING.sm },
+  strengthName: { color: COLORS.text, fontSize: 14, fontWeight: "900", letterSpacing: 0.5 },
+  strengthLast: { color: COLORS.textMuted, fontSize: 11, marginTop: 2 },
+  oneRm: { alignItems: "flex-end" },
+  oneRmVal: { color: COLORS.tracker, fontSize: 22, fontWeight: "900" },
+  oneRmLbl: { color: COLORS.textMuted, fontSize: 9, letterSpacing: 1.5 },
 });
