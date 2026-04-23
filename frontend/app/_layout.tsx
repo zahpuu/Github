@@ -18,6 +18,7 @@ export default function RootLayout() {
           <Stack.Screen name="payment-success" />
           <Stack.Screen name="workout-new" options={{ presentation: "modal" }} />
           <Stack.Screen name="food-new" options={{ presentation: "modal" }} />
+          <Stack.Screen name="wrap-up" options={{ presentation: "modal" }} />
         </Stack>
       </AuthProvider>
     </SafeAreaProvider>

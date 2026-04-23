@@ -28,7 +28,7 @@ export default function Workouts() {
         <Text style={styles.subtitle}>{data.total} TOTAL SESSIONS</Text>
       </View>
 
-      {!user?.is_premium && data.total >= data.limit && (
+      {!user?.is_premium && false && data.total >= data.limit && (
         <TouchableOpacity style={styles.lockCard} onPress={() => router.push("/premium")} testID="workout-history-lock">
           <Ionicons name="lock-closed" size={16} color={COLORS.premium} />
           <Text style={styles.lockText}>History capped at {data.limit}. Unlock unlimited with Elite.</Text>

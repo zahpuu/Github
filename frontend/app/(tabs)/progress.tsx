@@ -21,9 +21,9 @@ export default function Progress() {
       const w = await api.get("/weight"); setWeights(w.data.items);
       const f = await api.get("/food"); setTotals(f.data.totals);
       const p = await api.get("/exercises/progression"); setStrength(p.data.items || []);
-      if (user?.is_premium) { const wa = await api.get("/water"); setGlasses(wa.data.glasses || 0); }
+      const wa = await api.get("/water"); setGlasses(wa.data.glasses || 0);
     } catch { /* ignore */ }
-  }, [user?.is_premium]);
+  }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const addWeight = async () => {
@@ -34,7 +34,6 @@ export default function Progress() {
   };
 
   const setWater = async (g: number) => {
-    if (!user?.is_premium) { router.push("/premium"); return; }
     try { await api.post("/water", { glasses: g }); setGlasses(g); } catch (e) { Alert.alert("Error", formatApiError(e)); }
   };
 

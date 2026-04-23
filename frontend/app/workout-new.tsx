@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, Alert, KeyboardAvoidingView, Platform } from "react-native";
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, Alert, KeyboardAvoidingView, Platform, Modal, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -84,6 +84,11 @@ export default function WorkoutNew() {
           </TouchableOpacity>
         </View>
         <ScrollView contentContainerStyle={{ padding: SPACING.md, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+          <TouchableOpacity testID="plate-calc-open" style={styles.plateBtn} onPress={() => { setPlateOpen(true); setPlateData(null); setPlateTarget(""); }}>
+            <Ionicons name="calculator" size={16} color={COLORS.primary} />
+            <Text style={styles.plateBtnText}>PLATE CALCULATOR</Text>
+          </TouchableOpacity>
+
           <Text style={styles.label}>TITLE</Text>
           <TextInput testID="workout-title" style={styles.input} placeholder="Push Day" placeholderTextColor={COLORS.textDim} value={title} onChangeText={setTitle} />
 
@@ -151,6 +156,41 @@ export default function WorkoutNew() {
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <Modal visible={plateOpen} transparent animationType="fade" onRequestClose={() => setPlateOpen(false)}>
+        <View style={styles.modalBg}>
+          <View style={styles.plateSheet}>
+            <View style={styles.plateHeader}>
+              <Text style={styles.plateHeadTxt}>PLATE CALCULATOR</Text>
+              <TouchableOpacity onPress={() => setPlateOpen(false)} testID="plate-close"><Ionicons name="close" size={24} color={COLORS.text} /></TouchableOpacity>
+            </View>
+            <Text style={styles.plateLbl}>TARGET WEIGHT (KG) · STANDARD 20kg BAR</Text>
+            <View style={{ flexDirection: "row", gap: SPACING.sm }}>
+              <TextInput testID="plate-target-input" style={styles.plateInput} placeholder="100"
+                placeholderTextColor={COLORS.textDim} value={plateTarget} onChangeText={setPlateTarget}
+                keyboardType={Platform.OS === "ios" ? "decimal-pad" : "numeric"} inputMode="decimal" />
+              <TouchableOpacity testID="plate-calc-btn" style={styles.plateGo} onPress={calcPlates}>
+                {plateLoading ? <ActivityIndicator color={COLORS.primaryText} /> : <Text style={styles.plateGoTxt}>CALC</Text>}
+              </TouchableOpacity>
+            </View>
+            {plateData && (
+              <View style={styles.plateResult}>
+                <Text style={styles.plateResLbl}>PER SIDE · {plateData.per_side_kg} KG</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: SPACING.sm }}>
+                  {plateData.per_side.map((p: any, i: number) => (
+                    <View key={i} style={styles.plateChip}>
+                      <Text style={styles.plateChipTxt}>{p.count} × {p.plate_kg}kg</Text>
+                    </View>
+                  ))}
+                </View>
+                {plateData.leftover_kg > 0 && (
+                  <Text style={styles.plateLeftover}>⚠ {plateData.leftover_kg}kg leftover (use fractional plates)</Text>
+                )}
+              </View>
+            )}
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -177,4 +217,19 @@ const styles = StyleSheet.create({
   rpeCellActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   rpeText: { color: COLORS.textMuted, fontWeight: "900", fontSize: 13 },
   rpeHint: { color: COLORS.textMuted, fontSize: 11, marginTop: SPACING.sm, letterSpacing: 0.5 },
+  plateBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, padding: 12, borderWidth: 1, borderColor: COLORS.primary, marginBottom: SPACING.md },
+  plateBtnText: { color: COLORS.primary, fontWeight: "900", letterSpacing: 2, fontSize: 12 },
+  modalBg: { flex: 1, backgroundColor: "rgba(0,0,0,0.75)", alignItems: "center", justifyContent: "center", padding: SPACING.md },
+  plateSheet: { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.tracker, padding: SPACING.lg, width: "100%", maxWidth: 420 },
+  plateHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: SPACING.md },
+  plateHeadTxt: { color: COLORS.text, fontWeight: "900", letterSpacing: 2 },
+  plateLbl: { color: COLORS.textMuted, fontSize: 10, letterSpacing: 2, fontWeight: "900", marginBottom: SPACING.sm },
+  plateInput: { flex: 1, backgroundColor: COLORS.background, borderWidth: 1, borderColor: COLORS.border, color: COLORS.text, padding: 14, fontSize: 18, fontWeight: "900" },
+  plateGo: { backgroundColor: COLORS.primary, paddingHorizontal: 24, justifyContent: "center" },
+  plateGoTxt: { color: COLORS.primaryText, fontWeight: "900", letterSpacing: 2 },
+  plateResult: { marginTop: SPACING.md, padding: SPACING.md, backgroundColor: COLORS.surfaceHighlight, borderLeftWidth: 3, borderLeftColor: COLORS.tracker },
+  plateResLbl: { color: COLORS.tracker, fontSize: 11, letterSpacing: 2, fontWeight: "900" },
+  plateChip: { backgroundColor: COLORS.background, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 10, paddingVertical: 6 },
+  plateChipTxt: { color: COLORS.text, fontSize: 12, fontWeight: "900" },
+  plateLeftover: { color: COLORS.error, fontSize: 11, marginTop: SPACING.sm },
 });

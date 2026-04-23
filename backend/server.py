@@ -72,11 +72,13 @@ def serialize_user(u: dict) -> dict:
         "id": str(u["_id"]),
         "email": u["email"],
         "name": u.get("name", ""),
-        "is_premium": bool(u.get("is_premium", False)),
+        "is_premium": True,  # everyone is now premium by default
         "created_at": u.get("created_at").isoformat() if u.get("created_at") else None,
         "profile_complete": bool(u.get("profile_complete", False)),
         "profile": u.get("profile"),
         "targets": u.get("targets"),
+        "injuries": u.get("injuries", []),
+        "coach_tone": u.get("coach_tone", "hype"),
     }
 
 
@@ -151,8 +153,7 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
 
 
 async def require_premium(user: dict = Depends(get_current_user)) -> dict:
-    if not user.get("is_premium"):
-        raise HTTPException(status_code=402, detail="Premium subscription required")
+    # Paywall removed — all features are now free for every user
     return user
 
 
@@ -231,6 +232,14 @@ class ProfileBody(BaseModel):
     goal_weight_kg: float = Field(ge=30, le=300)
     timeline_weeks: int = Field(ge=1, le=104)
     activity_level: str  # sedentary | light | moderate | active | very_active
+
+
+class InjuryBody(BaseModel):
+    body_parts: List[str]  # e.g. ["lower_back", "left_knee"]
+
+
+class CoachToneBody(BaseModel):
+    tone: str  # polite | hype | drill
 
 
 # ---------- Auth Routes ----------
@@ -459,10 +468,8 @@ async def exercise_suggest(name: str, user: dict = Depends(get_current_user)):
 
 @api.get("/workouts")
 async def list_workouts(user: dict = Depends(get_current_user)):
-    is_premium = bool(user.get("is_premium"))
     cursor = db.workouts.find({"user_id": str(user["_id"])}).sort("created_at", -1)
-    limit = 10000 if is_premium else 10
-    items = await cursor.to_list(limit)
+    items = await cursor.to_list(10000)
     for w in items:
         w["_id"] = str(w["_id"])
         w["id"] = w["_id"]
@@ -470,7 +477,7 @@ async def list_workouts(user: dict = Depends(get_current_user)):
         if isinstance(w.get("created_at"), datetime):
             w["created_at"] = w["created_at"].isoformat()
     total = await db.workouts.count_documents({"user_id": str(user["_id"])})
-    return {"items": items, "total": total, "limit": limit, "is_premium": is_premium}
+    return {"items": items, "total": total, "limit": 10000, "is_premium": True}
 
 
 @api.delete("/workouts/{workout_id}")
@@ -737,6 +744,129 @@ async def coach_nudges(user: dict = Depends(get_current_user)):
         })
 
     return {"items": nudges}
+
+
+# ---------- Sunday Wrap-Up (Weekly Recap) ----------
+@api.get("/wrap-up")
+async def wrap_up(user: dict = Depends(get_current_user)):
+    uid = str(user["_id"])
+    since = datetime.now(timezone.utc) - timedelta(days=7)
+
+    # Workouts this week
+    workouts = await db.workouts.find({"user_id": uid, "created_at": {"$gte": since}}).to_list(200)
+    workout_count = len(workouts)
+    total_sets = 0
+    total_volume_kg = 0.0
+    biggest_pr = None
+    for w in workouts:
+        for ex in w.get("exercises", []):
+            for s in ex.get("sets", []):
+                r = int(s.get("reps", 0)); wkg = float(s.get("weight", 0))
+                if r > 0 and wkg > 0:
+                    total_sets += 1
+                    total_volume_kg += r * wkg
+    # PR detection over the week vs historical
+    prs_this_week = []
+    for w in workouts:
+        for ex in w.get("exercises", []):
+            best = 0.0
+            for s in ex.get("sets", []):
+                r = int(s.get("reps", 0)); wkg = float(s.get("weight", 0))
+                if r > 0 and wkg > 0:
+                    est = wkg * (1 + r / 30.0)
+                    if est > best: best = est
+            if best > 0:
+                hist_cursor = db.workouts.find({"user_id": uid, "exercises.name": ex.get("name"), "created_at": {"$lt": w["created_at"]}})
+                prev = 0.0
+                async for hw in hist_cursor:
+                    for hex in hw.get("exercises", []):
+                        if hex.get("name") != ex.get("name"): continue
+                        for hs in hex.get("sets", []):
+                            r = int(hs.get("reps", 0)); wkg = float(hs.get("weight", 0))
+                            if r > 0 and wkg > 0:
+                                est = wkg * (1 + r / 30.0)
+                                if est > prev: prev = est
+                if prev > 0 and best > prev:
+                    gain = best - prev
+                    if not biggest_pr or gain > biggest_pr["gain_kg"]:
+                        biggest_pr = {"exercise": ex.get("name"), "new_1rm_kg": round(best, 1),
+                                      "prev_1rm_kg": round(prev, 1), "gain_kg": round(gain, 1)}
+                    prs_this_week.append(ex.get("name"))
+
+    # Nutrition avg
+    food_cursor = db.food_entries.find({"user_id": uid, "created_at": {"$gte": since}})
+    total_c = total_p = 0.0
+    dates = set()
+    async for f in food_cursor:
+        total_c += f.get("calories", 0); total_p += f.get("protein_g", 0)
+        dates.add(f.get("date", ""))
+    days_logged = max(1, len(dates))
+    avg_cal = round(total_c / days_logged)
+    avg_p = round(total_p / days_logged)
+
+    # Weight change
+    weight_items = await db.weights.find({"user_id": uid}).sort("date", -1).limit(30).to_list(30)
+    weight_change_kg = None
+    if len(weight_items) >= 2:
+        recent = weight_items[0]["weight_kg"]
+        # find ~7 days ago
+        week_ago_date = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%d")
+        week_ago = next((w for w in weight_items if w["date"] <= week_ago_date), weight_items[-1])
+        weight_change_kg = round(recent - week_ago["weight_kg"], 1)
+
+    return {
+        "period": "LAST 7 DAYS",
+        "workout_count": workout_count,
+        "total_sets": total_sets,
+        "total_volume_kg": round(total_volume_kg),
+        "biggest_pr": biggest_pr,
+        "prs_count": len(set(prs_this_week)),
+        "avg_daily_calories": avg_cal,
+        "avg_daily_protein_g": avg_p,
+        "days_logged": days_logged,
+        "weight_change_kg": weight_change_kg,
+    }
+
+
+# ---------- Plate Calculator ----------
+@api.get("/plate-calc")
+async def plate_calc(target_kg: float, bar_kg: float = 20.0):
+    if target_kg < bar_kg:
+        return {"target_kg": target_kg, "bar_kg": bar_kg, "per_side": [], "error": "Target is below bar weight"}
+    per_side_kg = (target_kg - bar_kg) / 2.0
+    # Available plates in kg (standard gym)
+    plates = [25, 20, 15, 10, 5, 2.5, 1.25]
+    remaining = per_side_kg
+    loadout = []
+    for p in plates:
+        count = int(remaining // p)
+        if count > 0:
+            loadout.append({"plate_kg": p, "count": count})
+            remaining -= count * p
+    return {
+        "target_kg": target_kg,
+        "bar_kg": bar_kg,
+        "per_side_kg": round(per_side_kg, 2),
+        "per_side": loadout,
+        "leftover_kg": round(remaining, 2),
+    }
+
+
+# ---------- Injury Mode + Coach Tone ----------
+@api.post("/profile/injuries")
+async def set_injuries(body: InjuryBody, user: dict = Depends(get_current_user)):
+    valid = {"lower_back", "knee", "shoulder", "elbow", "wrist", "neck", "ankle", "hip", "chest", "none"}
+    parts = [p for p in body.body_parts if p in valid]
+    await db.users.update_one({"_id": ObjectId(user["_id"])}, {"$set": {"injuries": parts}})
+    return {"injuries": parts}
+
+
+@api.post("/profile/coach-tone")
+async def set_coach_tone(body: CoachToneBody, user: dict = Depends(get_current_user)):
+    if body.tone not in ("polite", "hype", "drill"):
+        raise HTTPException(status_code=400, detail="Invalid tone")
+    await db.users.update_one({"_id": ObjectId(user["_id"])}, {"$set": {"coach_tone": body.tone}})
+    return {"coach_tone": body.tone}
 
 
 # ---------- Body Weight ----------

@@ -101,7 +101,7 @@ export default function Home() {
           <Text style={styles.smallLabel}>TOTAL SESSIONS LOGGED</Text>
         </TouchableOpacity>
 
-        {!user?.is_premium && (
+        {!user?.is_premium && false && (
           <TouchableOpacity testID="home-upgrade-cta" style={styles.premiumCard} onPress={() => router.push("/premium")}>
             <Ionicons name="flash" size={22} color={COLORS.premiumText} />
             <View style={{ flex: 1, marginLeft: SPACING.md }}>
@@ -111,6 +111,17 @@ export default function Home() {
             <Ionicons name="chevron-forward" size={20} color={COLORS.premiumText} />
           </TouchableOpacity>
         )}
+
+        <TouchableOpacity testID="wrap-up-cta" style={styles.wrapUpCard} onPress={() => router.push("/wrap-up")}>
+          <View style={styles.wrapIcon}>
+            <Ionicons name="sparkles" size={20} color={COLORS.tracker} />
+          </View>
+          <View style={{ flex: 1, marginLeft: SPACING.md }}>
+            <Text style={styles.wrapTitle}>WEEKLY RECAP</Text>
+            <Text style={styles.wrapSub}>Your last 7 days, story style</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={COLORS.textMuted} />
+        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
@@ -152,6 +163,10 @@ const styles = StyleSheet.create({
   premiumCard: { backgroundColor: COLORS.premium, padding: SPACING.md, flexDirection: "row", alignItems: "center" },
   premiumTitle: { color: COLORS.premiumText, fontWeight: "900", letterSpacing: 2, fontSize: 14 },
   premiumSub: { color: COLORS.premiumText, fontSize: 12, marginTop: 2, opacity: 0.9 },
+  wrapUpCard: { flexDirection: "row", alignItems: "center", backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.tracker, padding: SPACING.md, marginBottom: SPACING.md },
+  wrapIcon: { width: 40, height: 40, alignItems: "center", justifyContent: "center", backgroundColor: COLORS.surfaceHighlight },
+  wrapTitle: { color: COLORS.text, fontWeight: "900", letterSpacing: 2, fontSize: 13 },
+  wrapSub: { color: COLORS.textMuted, fontSize: 12, marginTop: 2 },
   nudgeCard: { flexDirection: "row", alignItems: "flex-start", gap: SPACING.sm, backgroundColor: COLORS.surface, borderLeftWidth: 3, borderColor: COLORS.border, padding: SPACING.md, marginBottom: SPACING.sm },
   nudgeIcon: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
   nudgeTitle: { color: COLORS.text, fontWeight: "900", letterSpacing: 1.5, fontSize: 12 },

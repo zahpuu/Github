@@ -29,7 +29,6 @@ export default function Food() {
   };
 
   const openPlanDinner = async () => {
-    if (!user?.is_premium) { router.push("/premium"); return; }
     setPlanOpen(true); setPlanLoading(true); setPlanData(null);
     try {
       const { data } = await api.post("/food/plan-meal", { meal: activeMeal });
@@ -61,7 +60,7 @@ export default function Food() {
         <Text style={styles.subtitle}>{Math.round(totals.calories)} KCAL TODAY</Text>
       </View>
 
-      {user?.is_premium ? (
+      {true ? (
         <View style={styles.aiRow}>
           <TouchableOpacity testID="ai-food-search-btn" style={[styles.aiBtn, { flex: 1 }]} onPress={() => router.push({ pathname: "/food-new", params: { ai: "1", meal: activeMeal } })}>
             <Ionicons name="sparkles" size={16} color={COLORS.primaryText} />
